@@ -1,0 +1,75 @@
+{
+  "architectures": [
+    "rnn",
+    "lstm",
+    "gru",
+    "transformer"
+  ],
+  "features": [
+    "MACD_Cross",
+    "Volatility_21",
+    "High_Low",
+    "Yield_10Y",
+    "Return_lag3",
+    "RSI",
+    "Mom_5",
+    "VIX",
+    "mon_cos",
+    "Beta_20",
+    "Return_lag2",
+    "Mom_21",
+    "Vol_Regime",
+    "MACD_Hist",
+    "Volume_Ratio",
+    "Return_lag1",
+    "MA21_dist",
+    "MA50_dist",
+    "MACD"
+  ],
+  "seq_len": 30,
+  "target": "Direction_5d",
+  "conf_threshold": 0.03,
+  "ticker": "AAPL",
+  "model_metrics": {
+    "rnn": {
+      "da": 55.6,
+      "da_conf": 56.33,
+      "sharpe": 0.7872,
+      "sharpe_conf": 0.8956,
+      "max_dd": -67.57,
+      "final_strat": 472.49,
+      "final_bh": 1498.67,
+      "params": 7745
+    },
+    "lstm": {
+      "da": 52.53,
+      "da_conf": 52.59,
+      "sharpe": 0.6493,
+      "sharpe_conf": 0.9246,
+      "max_dd": -80.41,
+      "final_strat": 300.69,
+      "final_bh": 1498.67,
+      "params": 35393
+    },
+    "gru": {
+      "da": 60.47,
+      "da_conf": 62.22,
+      "sharpe": 1.25,
+      "sharpe_conf": 1.3546,
+      "max_dd": -57.75,
+      "final_strat": 1766.25,
+      "final_bh": 1498.67,
+      "params": 27201
+    },
+    "transformer": {
+      "da": 56.86,
+      "da_conf": 55.78,
+      "sharpe": 0.7841,
+      "sharpe_conf": 0.5024,
+      "max_dd": -72.67,
+      "final_strat": 468.75,
+      "final_bh": 1498.67,
+      "params": 20289
+    }
+  }
+}
