@@ -240,29 +240,80 @@ COLORS = [CYAN, PURPLE, GOLD, "#f472b6", GREEN]
 # ────────────────────────────────────────────────────────────────
 # HELPER — Feature Engineering (exact replication)
 # ────────────────────────────────────────────────────────────────
+def _safe_flatten_cols(df):
+    """Flatten MultiIndex columns from yfinance and lowercase ticker suffix."""
+    if isinstance(df.columns, pd.MultiIndex):
+        df.columns = [col[0] if isinstance(col, tuple) else col for col in df.columns]
+    return df
+
+
 @st.cache_data(ttl=3600, show_spinner=False)
 def download_and_engineer(ticker="AAPL"):
     end   = datetime.today()
-    start = end - timedelta(days=600)  # Extended to 600 days to ensure enough history for rolling(63)
+    start = end - timedelta(days=730)  # 2 years to ensure enough rows after dropna
     fmt   = "%Y-%m-%d"
 
-    raw = yf.download(ticker, start=start.strftime(fmt), end=end.strftime(fmt),
-                      auto_adjust=True, progress=False)
-    if isinstance(raw.columns, pd.MultiIndex):
-        raw.columns = raw.columns.get_level_values(0)
+    try:
+        raw = yf.download(
+            ticker,
+            start=start.strftime(fmt),
+            end=end.strftime(fmt),
+            progress=False,
+            auto_adjust=True,
+            threads=False,
+        )
+    except Exception:
+        try:
+            # Fallback: try without auto_adjust (older yfinance API)
+            raw = yf.download(
+                ticker,
+                start=start.strftime(fmt),
+                end=end.strftime(fmt),
+                progress=False,
+                threads=False,
+            )
+        except Exception:
+            return None
+
+    raw = _safe_flatten_cols(raw)
+
+    # Normalize column names (yfinance may return 'Adj Close' or 'Close')
+    if "Adj Close" in raw.columns and "Close" not in raw.columns:
+        raw = raw.rename(columns={"Adj Close": "Close"})
+
+    needed = ["Open", "High", "Low", "Close", "Volume"]
+    for col in needed:
+        if col not in raw.columns:
+            return None
+
     if raw.empty or len(raw) < 120:
         return None
 
-    df = raw[["Open","High","Low","Close","Volume"]].copy()
+    df = raw[needed].copy()
     df.index = pd.to_datetime(df.index)
+    # Squeeze any extra dimension (sometimes yfinance wraps in extra level)
+    for c in df.columns:
+        if hasattr(df[c], "squeeze"):
+            df[c] = df[c].squeeze()
+
     s, e = df.index[0], df.index[-1] + timedelta(days=1)
 
     def _dl(sym, col):
-        r = yf.download(sym, start=s.strftime(fmt), end=e.strftime(fmt),
-                        auto_adjust=True, progress=False)
-        if isinstance(r.columns, pd.MultiIndex):
-            r.columns = r.columns.get_level_values(0)
-        return r["Close"].rename(col) if not r.empty else pd.Series(dtype=float, name=col)
+        try:
+            r = yf.download(
+                sym,
+                start=s.strftime(fmt),
+                end=e.strftime(fmt),
+                progress=False,
+                auto_adjust=True,
+                threads=False,
+            )
+            r = _safe_flatten_cols(r)
+            if "Adj Close" in r.columns and "Close" not in r.columns:
+                r = r.rename(columns={"Adj Close": "Close"})
+            return r["Close"].squeeze().rename(col) if not r.empty and "Close" in r.columns else pd.Series(dtype=float, name=col)
+        except Exception:
+            return pd.Series(dtype=float, name=col)
 
     df = df.join(_dl("^VIX", "VIX"),      how="left")
     df = df.join(_dl("^TNX", "Yield_10Y"),how="left")
